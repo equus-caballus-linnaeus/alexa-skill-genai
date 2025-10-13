@@ -8,7 +8,7 @@ import logging
 _logger = logging.getLogger(__name__)
 
 _DEFAULT_HTTP_TIMEOUT = 2.5  # 8s対策：1回の外部呼び出しは2.5秒で切る
-_MAX_TOKENS = 80             # 音声向けにさらに短く（Alexaは8秒制限）
+_MAX_TOKENS = 200            # 文章を完結させる余裕を持たせる（プロンプトで50-100字を目標）
 
 def _get_openai_api_key() -> str:
     """環境変数からAPIキーを取得（遅延評価：config.pyで.envを読み込んだ後に取得）"""
