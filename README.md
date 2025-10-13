@@ -6,8 +6,10 @@ Amazon AlexaスキルとOpenAI GPT-5-chat-latest、Notion API、S3ベースRAG�
 
 - **OpenAI GPT-5統合**: 最新のGPT-5-chat-latestモデルによる自然な対話
 - **Notion検索・読み書き**: ナレッジベースからの情報取得と音声による記録
+- **Claude整理機能**: Notion書き込み時に内容を自動整理（オプション）
 - **RAG（Retrieval-Augmented Generation）**: コンテキストを強化した回答生成
-- **S3データ永続化**: ユーザー別の会話履歴とRAGデータの保存
+- **S3データ永続化**: ユーザー別の会話履歴とRAGデータの保存（2週間保持）
+- **会話履歴参照**: 「前回の話」「一覧を出して」等で過去の会話を振り返り
 - **多言語対応**: 日本語・英語の完全サポート
 
 ## 📋 現在の実装状況
@@ -16,9 +18,10 @@ Amazon AlexaスキルとOpenAI GPT-5-chat-latest、Notion API、S3ベースRAG�
 
 #### モジュール概要
 - **lambda_function.py**: Alexaリクエストのルーティングとインテントハンドラー管理
-- **convo_core.py**: OpenAI GPT-5統合と会話制御（SSML処理・履歴管理）
-- **notion_utils.py**: Notion API経由でのページ検索と本文取得
-- **rag_store_s3.py**: ユーザー別RAGデータとNotion結果のS3永続化
+- **convo_core.py**: OpenAI GPT-5統合と会話制御（SSML処理・履歴管理・S3永続化）
+- **notion_utils.py**: Notion API経由でのページ検索・本文取得・作成
+- **claude_notion_utils.py**: Claude API統合による内容整理機能
+- **rag_store_s3.py**: ユーザー別RAGデータ、会話履歴、Notion結果のS3永続化
 - **config.py**: 環境変数の階層的管理（os.environ > .env > defaults）
 - **utils.py**: OpenAI API基本ユーティリティ関数
 
@@ -61,9 +64,16 @@ graph LR
 
 ### 環境設定
 ```bash
+# LLMプロバイダー選択
+LLM_PROVIDER=openai  # または claude
+
 # OpenAI設定
 OPENAI_API_KEY=sk-proj-xxxxx
 OPENAI_MODEL=gpt-5-chat-latest
+
+# Claude設定（Notion整理機能用）
+ANTHROPIC_API_KEY=sk-ant-api03-xxxxx
+CLAUDE_MODEL=claude-sonnet-4-5-20250929
 
 # Notion API設定
 NOTION_TOKEN=ntn_xxxxx
@@ -76,8 +86,8 @@ S3_BUCKET=alexa-hosted-bucket-id
 S3_PREFIX=Media
 
 # パフォーマンスチューニング
-HTTP_TIMEOUT_SEC=2.0      # API呼び出しタイムアウト
-HARD_DEADLINE_SEC=4.8     # Lambda処理制限
+HTTP_TIMEOUT_SEC=3.0      # API呼び出しタイムアウト（会話が長い場合は6.0推奨）
+HARD_DEADLINE_SEC=4.8     # Lambda処理制限（会話が長い場合は7.0推奨）
 MAX_HISTORY_TURNS=6       # 会話履歴保持数
 NOTION_SEARCH_LIMIT=3     # Notion検索結果上限
 NOTION_SNIPPET_CHARS=300  # 抽出文字数
@@ -119,7 +129,11 @@ NOTION_SNIPPET_CHARS=300  # 抽出文字数
 - ユーザー別データ永続化
 - RAGスニペット管理（最大40件）
 - Notion検索結果キャッシュ
-- タイムスタンプ付き履歴
+- **会話履歴の永続化**（NEW）:
+  - 3回以上のやり取りで自動保存
+  - 2週間の保持期間
+  - セッション開始時に自動ロード
+  - タイムスタンプ付き履歴
 
 #### 5. **config.py** - 設定管理
 - 環境変数の階層的読み込み
@@ -205,6 +219,28 @@ graph TD
   「Notionのデータベースにタスク1を追加して」
   「データベースに新しいアイデアを記録して」
   → 指定したデータベースに新しいエントリを追加
+  ```
+
+### 履歴参照インテント（NEW）
+- **HistoryReferenceIntent**: 明確な履歴参照
+  ```
+  「前回の話を教えて」→ 会話全体の要約
+  「前回のAlexaについて」→ 特定トピックの履歴
+  「前回の一覧を出して」→ 箇条書きの会話リスト（キーワード検出）
+  「さっきのまとめを教えて」→ 箇条書きの会話リスト
+  ```
+  - リスト/まとめキーワード: 「一覧」「リスト」「まとめ」「全部」「すべて」
+  - 助詞の自動削除処理（「の」「は」「を」等）
+
+- **SessionStartQueryIntent**: 曖昧な質問（セッション開始時のみ履歴要約）
+  ```
+  「何があった」→ セッション開始直後（2往復以内）は履歴要約
+  「何が」→ 会話途中では文脈に沿った質問として処理
+  ```
+
+- **AcknowledgmentIntent**: 感謝表現への応答
+  ```
+  「ありがとう」「助かった」「どうも」→ 軽い応答で会話を継続
   ```
 
 ### 特殊インテント
@@ -453,17 +489,38 @@ aws lambda publish-layer-version \
 
 ## 📊 設定値の詳細
 
-| 設定項目 | デフォルト値 | 説明 |
-|---------|-------------|------|
-| HARD_DEADLINE_SEC | 4.8秒 | Lambda処理の最大時間（8秒制限に対して3.2秒の余裕） |
-| HTTP_TIMEOUT_SEC | 2.0秒 | API呼び出しのタイムアウト |
-| MAX_HISTORY_TURNS | 6 | 会話履歴の保持数（6往復=12メッセージ） |
-| NOTION_SEARCH_LIMIT | 3 | Notion検索結果の最大件数 |
-| NOTION_BLOCKS_PAGE_SZ | 20 | Notionページから取得するブロック数 |
-| NOTION_SNIPPET_CHARS | 300 | Notionページから抽出する文字数 |
-| RAG最大件数 | 40 | S3に保存するRAGスニペットの最大数 |
-| RAG取得件数 | 5 | GPTに提供するRAGスニペット数 |
-| SSML最大長 | 7000文字 | Alexa制限（8000）に対して余裕を持たせた値 |
+| 設定項目 | デフォルト値 | 推奨値 | 説明 |
+|---------|-------------|--------|------|
+| HARD_DEADLINE_SEC | 4.8秒 | **7.0秒** | Lambda処理の最大時間 |
+| HTTP_TIMEOUT_SEC | 3.0秒 | **6.0秒** | API呼び出しのタイムアウト |
+| Lambda Timeout | 8秒 | **15秒** | Lambda関数全体のタイムアウト（Alexaコンソールで設定） |
+| MAX_HISTORY_TURNS | 6 | 6 | 会話履歴の保持数（6往復=12メッセージ） |
+| CONVERSATION_RETENTION_DAYS | 14日 | 14日 | S3会話履歴の保持期間 |
+| NOTION_SEARCH_LIMIT | 3 | 3 | Notion検索結果の最大件数 |
+| NOTION_BLOCKS_PAGE_SZ | 20 | 20 | Notionページから取得するブロック数 |
+| NOTION_SNIPPET_CHARS | 300 | 300 | Notionページから抽出する文字数 |
+| RAG最大件数 | 40 | 40 | S3に保存するRAGスニペットの最大数 |
+| RAG取得件数 | 5 | 5 | GPTに提供するRAGスニペット数 |
+| SSML最大長 | 7000文字 | 7000文字 | Alexa制限（8000）に対して余裕を持たせた値 |
+
+### ⚠️ タイムアウト設定の重要な注意
+
+**問題**: 現在のデフォルト設定（`HTTP_TIMEOUT_SEC=3.0`, `HARD_DEADLINE_SEC=4.8`）では、会話履歴が増えると2回目以降の質問でタイムアウトする場合があります。
+
+**原因**:
+- 1回目の質問: 履歴なし → 3.8秒で完了 ✅
+- 2回目の質問: 履歴あり（16 messages） → 8秒でタイムアウト ❌
+
+**解決方法**:
+1. **Alexaコンソールで`.env`を編集**（APIキーが含まれるためGitHubにはコミット不可）:
+   ```bash
+   HTTP_TIMEOUT_SEC=6.0      # 3.0 → 6.0
+   HARD_DEADLINE_SEC=7.0     # 4.8 → 7.0
+   ```
+
+2. **Lambda関数のタイムアウトも延長**:
+   - Alexaコンソール → Code タブ → Lambda Settings
+   - Timeout: `8秒` → `15秒` に変更
 
 ## 📁 ファイル構成
 
@@ -475,7 +532,8 @@ alexa-genai/
 │   ├── lambda_function.py      # Alexaリクエストルーティング
 │   ├── convo_core.py           # OpenAI GPT-5会話制御
 │   ├── notion_utils.py         # Notion API統合
-│   ├── rag_store_s3.py         # S3ベースRAG永続化
+│   ├── claude_notion_utils.py  # Claude API統合（内容整理機能）
+│   ├── rag_store_s3.py         # S3ベースRAG永続化・会話履歴
 │   ├── config.py               # 階層的設定管理
 │   ├── utils.py                # OpenAIユーティリティ
 │   ├── requirements.txt        # Python依存関係
@@ -500,13 +558,19 @@ alexa-genai/
 
 #### lambda_function.py
 Alexaリクエストのルーティングと各種インテントハンドラーの管理
-- **LaunchRequestHandler**: スキル起動時の挨拶
+- **LaunchRequestHandler**: スキル起動時の挨拶（会話履歴を自動ロード）
 - **GenericQueryIntentsHandler**: 11種類の質問インテント統合処理
 - **NotionSearchIntentHandler**: Notion検索と結果キャッシュ
 - **NotionReadIntentHandler**: キャッシュから選択してNotion本文取得
+- **NotionCreatePageIntentHandler**: Notionページ作成（Claude整理オプション）
+- **NotionAddToDatabaseIntentHandler**: Notionデータベースエントリ追加
+- **HistoryReferenceIntentHandler**: 明確な履歴参照（リスト/まとめキーワード検出）
+- **SessionStartQueryIntentHandler**: 曖昧な質問の文脈判定
+- **AcknowledgmentIntentHandler**: 感謝表現への応答
 - **RefineIntentHandler**: 条件追加による絞り込み応答
 - **ContinuationIntentHandler**: 未完了プロンプトの継続処理
 - **TestIntentHandler**: S3接続とデータ永続化の動作確認
+- **SessionEndedRequestHandler**: セッション終了時に会話履歴を保存
 
 #### convo_core.py
 OpenAI GPT-5統合と会話制御の中核モジュール
@@ -514,13 +578,26 @@ OpenAI GPT-5統合と会話制御の中核モジュール
 - SSML安全化処理（制御文字・URL・絵文字の除去と変換）
 - セッションベース会話履歴管理（最大6ターン保持）
 - RAGコンテキスト付きOpenAI API呼び出し
+- **S3会話履歴の自動保存・ロード**（NEW）:
+  - `save_history_to_s3()`: 3回以上のやり取りで自動保存
+  - `load_history_from_s3()`: セッション開始時に自動ロード（2週間以内）
 
 #### notion_utils.py
 Notion APIとの統合インターフェース
 - v1/search APIでのページ検索（最大3件）
 - ページプロパティからタイトル抽出
 - blocks/{id}/children APIでの本文取得（300文字要約）
+- **ページ作成・書き込み機能**（NEW）:
+  - `notion_create_page()`: 指定親ページ配下に新規ページ作成
+  - `notion_add_to_database()`: データベースエントリ追加
 - HTTPタイムアウトとエラーハンドリング
+
+#### claude_notion_utils.py（NEW）
+Claude API統合による内容整理機能
+- **`parse_claude_instruction()`**: 「整理して」等の指示検出
+- **`should_use_claude()`**: Claude処理の判断ロジック（長文・指示あり時）
+- **`organize_with_claude()`**: Claudeによる内容整理とタイトル生成
+- Version 3.8 WITH_OPTIONS: タイムアウト保証機能
 
 #### rag_store_s3.py
 S3を使用したユーザー別データ永続化層
@@ -528,6 +605,10 @@ S3を使用したユーザー別データ永続化層
 - RAGスニペット管理（最大40件、FIFO）
 - Notion検索結果の一時キャッシュ
 - タイムスタンプ付き履歴と最新5件取得
+- **会話履歴の永続化機能**（NEW）:
+  - `save_conversation_history()`: 3回以上のやり取りで自動保存
+  - `load_conversation_history()`: 2週間以内の履歴をロード
+  - `cleanup_old_conversations()`: 古い履歴の自動削除
 
 #### config.py
 アプリケーション設定の一元管理
@@ -595,3 +676,33 @@ Lambda関数のロググループを確認:
 | タイムアウト率 | < 10% | 3秒を超える応答の割合 |
 | Lambda実行時間 | < 6秒 | 8秒制限に対して余裕を確保 |
 | エラー率 | < 5% | API呼び出しの失敗率 |
+
+## 📝 最新の変更履歴
+
+### 2025-10-13
+- **リスト/まとめキーワード検出機能追加** (commit: `82c1cd4`)
+  - 「前回の一覧を出して」で箇条書きの会話リストを返す
+  - キーワード: 「一覧」「リスト」「まとめ」「全部」「すべて」
+
+- **助詞削除処理の実装** (commit: `0415b3a`)
+  - NLUモデルで助詞なしパターンを許可
+  - Lambda側で先頭助詞を自動削除（「の」「は」「を」等）
+
+- **履歴関連インテントの認識修正** (commit: `5a053da`)
+  - ContinuationIntentから「前 {query}」「過去 {query}」を削除
+  - HistoryReferenceIntentに明示的なパターン追加
+
+- **自動履歴サマリーの削除** (commit: `cb63069`)
+  - スキル起動時の「前回は〇〇について話したね」を削除
+  - シンプルな挨拶のみに変更
+
+### 既知の問題
+- **タイムアウト設定が短い**: デフォルト設定では会話履歴が増えると2回目以降の質問でタイムアウトする
+  - 解決方法: Alexaコンソールで`.env`の`HTTP_TIMEOUT_SEC=6.0`, `HARD_DEADLINE_SEC=7.0`に変更
+  - Lambda Timeout: 15秒推奨
+
+### 今後の改善予定
+- [ ] タイムアウト設定のデフォルト値を延長
+- [ ] Claude整理機能の精度向上
+- [ ] エラーハンドリングの強化
+- [ ] 会話履歴の検索機能
