@@ -1,0 +1,632 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "intents": [
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "GptQueryIntent",
+          "samples": [
+            "{query} 教えて",
+            "{query} 読んで",
+            "{query} 言って",
+            "{query} 答えて",
+            "{query} 何",
+            "{query} して",
+            "{query} ついて",
+            "{query} とは",
+            "{query} てね",
+            "{query} のは",
+            "{query} どう",
+            "{query} どこ",
+            "{query} こと",
+            "{query} なぜ",
+            "{query} かな",
+            "{query} ぽい",
+            "{query} って",
+            "{query} ある",
+            "{query} ない",
+            "{query} 感じ",
+            "{query} だめ",
+            "{query} ところ",
+            "{query} という",
+            "{query} ふう",
+            "{query} のか",
+            "{query} のかな",
+            "{query} げて",
+            "{query} 何回",
+            "{query} 何回目",
+            "{query} 調べて",
+            "{query} さい",
+            "{query} たい",
+            "{query} 質問",
+            "{query} 詳しく",
+            "{query} まとめて",
+            "{query} お願い",
+            "{query} 頼む",
+            "{query} 頼むよ",
+            "{query} だよ",
+            "{query} だい",
+            "{query} だね",
+            "{query} よね",
+            "{query} ます"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "filter",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "RefineIntent",
+          "samples": [
+            "{filter} で",
+            "{filter} だけ",
+            "{filter} のみ",
+            "{filter} いい",
+            "{filter} です",
+            "では {filter}",
+            "じゃあ {filter}",
+            "それなら {filter}",
+            "特に {filter}",
+            "まず {filter}",
+            "{filter} から",
+            "今 {filter} して",
+            "{filter} で絞って",
+            "{filter} に絞り込み",
+            "{filter} でフィルタして",
+            "{filter} 条件で"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "CreativeIntent",
+          "samples": [
+            "{query} 作って",
+            "{query} 物語って",
+            "{query} 書いて",
+            "{query} 考えて"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "EntertainmentIntent",
+          "samples": [
+            "{query} 歌って",
+            "{query} 遊んで",
+            "{query} 盛り上げて",
+            "{query} 上げて"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "EmotionalIntent",
+          "samples": [
+            "{query} 与えて",
+            "{query} 褒めて",
+            "{query} 誘って"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "AnalysisIntent",
+          "samples": [
+            "{query} 見積もって",
+            "{query} 探って"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "HelpIntent",
+          "samples": [
+            "{query} 相談",
+            "{query} 手伝って",
+            "{query} 助けて"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "PhilosophicalIntent",
+          "samples": [
+            "{query} 思考",
+            "{query} 創造",
+            "{query} 発想",
+            "{query} 論理",
+            "{query} 展開"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "PracticalIntent",
+          "samples": [
+            "実際 {query}",
+            "実践 {query}",
+            "具体 {query}",
+            "応用 {query}"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "multipleValues": {
+                "enabled": false
+              },
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "ContinuationIntent",
+          "samples": [
+            "どうぞ",
+            "それで",
+            "お願い",
+            "お願いします",
+            "よろしく",
+            "やって",
+            "続けて",
+            "続き",
+            "続けてください",
+            "続きを {query}",
+            "続けて {query}",
+            "はい {query}",
+            "次を {query}",
+            "次お願い",
+            "次教えて",
+            "それから",
+            "そして",
+            "もっと",
+            "もっと聞きたい",
+            "さらに",
+            "さらに教えて",
+            "あと",
+            "あとは",
+            "{query} がいい",
+            "{query} の方で",
+            "{query} 関して",
+            "{query} ほう",
+            "{query} ほうで",
+            "それじゃ {query}",
+            "{query} ですか",
+            "{query} 話",
+            "{query} 件",
+            "{query} 件で",
+            "{query} やつ",
+            "{query} 部分",
+            "その {query}",
+            "この {query}",
+            "あの {query}",
+            "それ {query}",
+            "これ {query}",
+            "あれ {query}",
+            "次 {query}",
+            "それから {query}",
+            "他に {query}",
+            "{query} も",
+            "{query} ついても",
+            "最初に {query}",
+            "{query} いいよ",
+            "{query} OK",
+            "{query} 大丈夫",
+            "{query} する",
+            "{query} してる",
+            "{query} している",
+            "{query} しているの",
+            "先 {query}",
+            "今 {query}",
+            "前 {query}",
+            "将来 {query}",
+            "未来 {query}",
+            "現在 {query}",
+            "過去 {query}"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "SelectionIntent",
+          "samples": [
+            "いちばん",
+            "にばん",
+            "さんばん",
+            "よんばん",
+            "ごばん",
+            "いち",
+            "に",
+            "さん",
+            "よん",
+            "ご",
+            "一つ目",
+            "二つ目",
+            "三つ目",
+            "ひとつめ",
+            "ふたつめ",
+            "みっつめ",
+            "最初",
+            "最初の",
+            "次の",
+            "最後",
+            "最後の",
+            "いちばんめ",
+            "にばんめ",
+            "さんばんめ",
+            "上",
+            "上の",
+            "下",
+            "下の",
+            "それ",
+            "それを",
+            "それについて",
+            "それをお願い",
+            "それでお願いします",
+            "それにして",
+            "それがいい",
+            "それにします",
+            "そのこと",
+            "そのことについて",
+            "その話",
+            "その件",
+            "その内容",
+            "その情報",
+            "そのあたり",
+            "そのへん",
+            "それでは {query}",
+            "では {query} して",
+            "では {query} をして",
+            "では {query} お願い",
+            "では {query} について"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "DetailRequestIntent",
+          "samples": [
+            "もっと詳しく",
+            "もっと教えて",
+            "詳しく教えて",
+            "詳細をお願い",
+            "詳しくお願い",
+            "もう少し詳しく",
+            "もう少し教えて",
+            "もう一度",
+            "もう一回",
+            "もう一度教えて",
+            "もう一回教えて",
+            "繰り返して",
+            "もう一度言って",
+            "もう一回言って",
+            "どういうこと",
+            "どういう意味",
+            "どういうことですか",
+            "どういう意味ですか",
+            "{query} あるかな",
+            "{query} あります",
+            "{query} あるだろうか",
+            "なぜ",
+            "なぜですか",
+            "どうして",
+            "どうしてですか",
+            "どうしたらよい",
+            "どうしたらいい",
+            "どうしよう",
+            "どうかな",
+            "どうだろう",
+            "どうだっけ",
+            "{query} どうしたらよい",
+            "{query} どうしたらいい",
+            "{query} どうしよう",
+            "{query} どうかな",
+            "{query} どうだろう",
+            "{query} どうだっけ",
+            "理由は",
+            "理由を教えて",
+            "例えば",
+            "例を教えて",
+            "例えばどんな",
+            "具体的に",
+            "具体的には",
+            "具体例を",
+            "具体例をお願い",
+            "{query} 詳細を",
+            "{query} もっと",
+            "{query} 理由を",
+            "{query} 例を"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "NavigationIntent",
+          "samples": [
+            "他には",
+            "他に何か",
+            "他にある",
+            "他にありますか",
+            "他の選択肢",
+            "別の選択肢",
+            "他の方法",
+            "別の方法",
+            "それ以外",
+            "それ以外で",
+            "他のこと",
+            "他の話",
+            "違うこと",
+            "別のこと",
+            "次",
+            "次を",
+            "あと何",
+            "他の {query}",
+            "別の {query}",
+            "続いて {query}",
+            "{query} の他には",
+            "{query} 以外で",
+            "{query} の続きを",
+            "{query} の次を"
+          ]
+        },
+        {
+          "slots": [],
+          "name": "AcknowledgmentIntent",
+          "samples": [
+            "本当に",
+            "本当ですか",
+            "確かに",
+            "なるほど",
+            "わかりました",
+            "了解",
+            "了解です",
+            "はい",
+            "うん",
+            "ええ",
+            "そう",
+            "そうそう",
+            "そうだね",
+            "そうしよう",
+            "そうです",
+            "そうなんだ",
+            "そうか",
+            "ふーん",
+            "へー",
+            "ほんと",
+            "本当",
+            "すごい",
+            "すごいね",
+            "面白い",
+            "面白いね",
+            "いいね",
+            "いいよ",
+            "大丈夫",
+            "OK",
+            "オッケー"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "query",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "NotionSearchIntent",
+          "samples": [
+            "Notion {query} して",
+            "Notion {query} 教えて",
+            "Notion {query} 調べて",
+            "Notion {query} ある",
+            "Notion {query} ない",
+            "Notion {query} 見つけて",
+            "Notionにある {query}",
+            "{query} を Notion で調べて",
+            "{query} を Notion で教えて",
+            "{query} を Notion で探して",
+            "{query} を Notion で検索して",
+            "{query} について Notion で教えて",
+            "{query} について Notion で知りたい",
+            "{query} について Notion で見つけて",
+            "{query} について Notion で調べて",
+            "{query} について Notion で探して",
+            "{query} について Notion で検索して"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "index",
+              "type": "AMAZON.NUMBER"
+            },
+            {
+              "name": "title",
+              "type": "AMAZON.SearchQuery"
+            },
+            {
+              "name": "position",
+              "type": "NOTION_POSITION"
+            }
+          ],
+          "name": "NotionReadIntent",
+          "samples": [
+            "{index} つ目の本文を読んで",
+            "{index} つ目の本文を教えて",
+            "{index} 件目の本文を読んで",
+            "{index} 番目の本文を読んで",
+            "{index} 件目の本文を教えて",
+            "{index} 番目の本文を教えて",
+            "{title} の本文を読んで",
+            "{title} の内容を読んで",
+            "{title} の本文を教えて",
+            "{title} の内容を教えて",
+            "{title} を開いて",
+            "{position} の本文を読んで",
+            "{position} の内容を読んで",
+            "{position} の本文を教えて",
+            "{position} の内容を教えて"
+          ]
+        },
+        {
+          "slots": [],
+          "name": "TestIntent",
+          "samples": [
+            "テスト",
+            "こんにちは",
+            "動作確認",
+            "調子はどう",
+            "元気ですか",
+            "動いてる",
+            "生きてる",
+            "反応して",
+            "返事して",
+            "応答して"
+          ]
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "slots": [
+            {
+              "name": "content",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "NotionCreatePageIntent",
+          "samples": [
+            "Notion {content} 作って",
+            "Notion {content} 追加して",
+            "Notion {content} 記録して",
+            "Notion {content} 保存して",
+            "Notion {content} 作成して",
+            "Notion {content} 書いて",
+            "Notion {content} メモして",
+            "{content} を Notion に書いて",
+            "{content} を Notion に記録して",
+            "{content} を Notion に保存して"
+          ]
+        },
+        {
+          "slots": [
+            {
+              "name": "content",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "name": "NotionAddToDatabaseIntent",
+          "samples": [
+            "Notion のデータベースに {content} 書いて",
+            "Notion のデータベースに {content} して",
+            "{content} をデータベースに追加して",
+            "{content} をデータベースに記録して",
+            "{content} をデータベースに保存して",
+            "{content} をデータベースに書いて",
+            "{content} をデータベースにメモして"
+          ]
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        }
+      ],
+      "types": [
+        {
+          "values": [
+            {
+              "name": {
+                "synonyms": [
+                  "いちばん最初",
+                  "先頭",
+                  "はじめ"
+                ],
+                "value": "最初"
+              }
+            },
+            {
+              "name": {
+                "synonyms": [
+                  "中間",
+                  "あいだ"
+                ],
+                "value": "真ん中"
+              }
+            },
+            {
+              "name": {
+                "synonyms": [
+                  "いちばん最後",
+                  "末尾",
+                  "ラスト"
+                ],
+                "value": "最後"
+              }
+            }
+          ],
+          "name": "NOTION_POSITION"
+        }
+      ],
+      "invocationName": "ぴこ"
+    }
+  }
+}
