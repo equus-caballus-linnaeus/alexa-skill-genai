@@ -308,7 +308,50 @@ nano .env  # または vim, code などお好みのエディタで
 
 ### 2. デプロイ手順
 
-#### 方法A: ASK CLI（推奨 - ローカル開発）
+#### 🚨 重要: GitHub vs Alexa Console の違い
+
+このプロジェクトでは2つのリモートリポジトリを使い分けています：
+
+| リモート | 用途 | .env の扱い |
+|---------|------|------------|
+| **origin** (GitHub) | コードのバックアップ・共有 | ❌ 除外（.env.sampleのみ） |
+| **alexa** (Alexa Console) | 実際のスキルデプロイ | ✅ 含む（動作に必須） |
+
+**自動防止機能**:
+- ✅ Git pre-commitフックが`.env`のコミットを自動ブロック
+- ✅ デプロイスクリプト（`deploy.sh`）で安全に運用
+
+#### 方法A: デプロイスクリプト使用（推奨）
+
+```bash
+# デプロイスクリプトを実行
+./deploy.sh
+
+# オプション選択:
+# 1) GitHub only - コードバックアップ（.env除外）
+# 2) Alexa Console only - スキルデプロイ（.env含む）
+# 3) Both - 両方に自動デプロイ
+```
+
+#### 方法B: 手動デプロイ
+
+**GitHubへのバックアップ**:
+```bash
+# .envは自動的に除外されます（.gitignoreで設定済み）
+git add .
+git commit -m "変更内容"
+git push origin main
+```
+
+**Alexa Consoleへのデプロイ**:
+```bash
+# .envを含めてデプロイ（動作に必須）
+git push alexa main:master
+
+# デプロイ完了まで2-3分待機
+```
+
+#### 方法C: ASK CLI（従来の方法）
 ```bash
 # ASK CLIのインストール（初回のみ）
 npm install -g ask-cli
@@ -317,7 +360,7 @@ npm install -g ask-cli
 ask configure
 
 # スキルの初期化（初回のみ）
-ask init --hosted-skill-id amzn1.ask.skill.13ee72f8-8ffc-49c9-9134-3c291e909fa7
+ask init --hosted-skill-id amzn1.ask.skill.xxxxxxxxxxxxx
 
 # デプロイ（コード変更後）
 ask deploy
@@ -495,10 +538,32 @@ S3を使用したユーザー別データ永続化層
 ## ⚠️ 注意事項
 
 ### セキュリティ
-- **APIキー管理**:
-  - 開発環境: `.env`ファイルで管理（gitignore対象）
-  - 本番環境: AWS Lambda環境変数またはSecrets Manager推奨
-  - Alexa Hosted: 開発者コンソールの環境変数機能を使用
+
+#### APIキー管理
+- **開発環境**: `.env`ファイルで管理（`.gitignore`で除外）
+- **本番環境**: AWS Lambda環境変数またはSecrets Manager推奨
+- **Alexa Hosted**: 開発者コンソールの環境変数機能を使用
+
+#### 🔒 シークレット保護機能（重要）
+
+このプロジェクトには、APIキーを誤ってGitHubにpushするのを防ぐ機能が組み込まれています：
+
+1. **Git pre-commitフック** (`.git/hooks/pre-commit`)
+   - `.env`ファイルがステージングされていると自動的にコミットをブロック
+   - APIキーのパターンを検出して警告
+
+2. **デプロイスクリプト** (`deploy.sh`)
+   - GitHub（.env除外）とAlexa Console（.env含む）を自動的に振り分け
+   - 安全なデプロイフローを提供
+
+3. **`.gitignore`設定**
+   - `lambda/.env` - 常にgit追跡から除外
+   - `lambda/.env.sample` - テンプレートとしてGitHubに含める
+
+**重要**:
+- ✅ GitHubには`.env.sample`のみ（APIキー無し）
+- ✅ Alexa Consoleには実際の`.env`（APIキー含む）
+- ❌ GitHubに実際の`.env`は絶対に含めない
 
 ### パフォーマンス
 - **タイムアウト設計**: Lambda 8秒制限に対して3.2秒の余裕
@@ -556,55 +621,3 @@ Lambda関数のロググループを確認:
 | タイムアウト率 | < 10% | 3秒を超える応答の割合 |
 | Lambda実行時間 | < 6秒 | 8秒制限に対して余裕を確保 |
 | エラー率 | < 5% | API呼び出しの失敗率 |
-
-## テスト済み環境
-- AWS Lambda Python 3.8
-- GPT-5-chat-latest
-- ask-sdk-core 1.19.0
-- openai 1.0+
-
-## 🔄 更新履歴
-
-### 2025-09-30（現在のバージョン）
-- **Notion書き込み機能追加**
-  - `NotionCreatePageIntent`: 音声入力でNotionページを作成
-  - `NotionAddToDatabaseIntent`: データベースへのエントリ追加
-  - 環境変数による親ページID・データベースID管理
-  - 2000文字制限対応の自動分割処理
-- **ASK CLI統合**
-  - ローカル開発環境とAlexa Developer Consoleの連携
-  - `ask deploy`によるワンコマンドデプロイ
-  - GitHubリポジトリとの同期
-- **セキュリティ強化**
-  - OpenAI APIキーを環境変数管理に変更
-  - .envファイルからの動的読み込み
-  - ハードコーディングの排除
-- **プロジェクト構造の統合**
-  - 二重管理の解消
-  - Alexa Hosted Skillからの最新版を正として採用
-
-### 2025-09-29
-- **大規模アーキテクチャ刷新**
-  - モジュール化（6つの独立したPythonモジュール）
-  - Notion API統合（検索・読み込み機能）
-  - S3ベースRAG実装（コンテキスト強化）
-  - ユーザー別データ永続化
-  - 設定管理の階層化（config.py）
-- パフォーマンス最適化
-  - タイムアウトを4.8秒/2.0秒に調整
-  - RAGによる回答精度向上
-
-### 2025-09-28
-- モデルを`gpt-5-chat-latest`に設定
-- シンプルな同期処理設計に変更
-- タイムアウトを5.6秒/3.0秒に最適化
-- SSML安全化処理を強化
-
-### 2025-09-22
-- 初期バージョンリリース
-- GPT-5-miniから移行
-- 会話履歴機能の実装
-- 9つの専用インテント対応
-
-## ライセンス
-MIT License
