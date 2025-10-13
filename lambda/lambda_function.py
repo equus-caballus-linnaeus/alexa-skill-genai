@@ -11,7 +11,7 @@ from convo_core import (
     LAUNCH_SPEECH, GENERIC_REPROMPT, ERROR_SPEECH,
     _now, _deadline_exceeded, to_safe_ssml,
     _get_session, _append_history, _last_user_utterance,
-    one_shot_answer
+    one_shot_answer, load_history_from_s3, save_history_to_s3
 )
 from notion_utils import (
     notion_search_pages, notion_page_first_text,
@@ -44,10 +44,20 @@ class LaunchRequestHandler(AbstractRequestHandler):
         return is_request_type("LaunchRequest")(handler_input)
     def handle(self, handler_input) -> Response:
         s = _get_session(handler_input)
-        s["history"] = []
         s["pending_prompt"] = None
+
+        # S3から過去の会話履歴をロード（2週間以内のもの）
+        load_history_from_s3(handler_input)
+
+        # 履歴がロードされた場合は「戻ったよ」、なければ通常の挨拶
+        if s.get("history"):
+            speech = "ぴこだよ。前の話の続きもできるよ！なんでも聞いてみて！"
+        else:
+            s["history"] = []
+            speech = LAUNCH_SPEECH
+
         return (handler_input.response_builder
-                .speak(to_safe_ssml(LAUNCH_SPEECH))
+                .speak(to_safe_ssml(speech))
                 .ask(to_safe_ssml(GENERIC_REPROMPT))
                 .response)
 
@@ -81,6 +91,10 @@ class GenericQueryIntentsHandler(AbstractRequestHandler):
             _append_history(s, "user", q if q else "続けて")
             _append_history(s, "assistant", ans)
             s["pending_prompt"] = None
+
+            # 会話履歴をS3に保存（3回以上のやり取りがある場合）
+            save_history_to_s3(handler_input)
+
             return (handler_input.response_builder
                     .speak(to_safe_ssml(ans))
                     .ask(to_safe_ssml(GENERIC_REPROMPT))
@@ -223,6 +237,10 @@ class RefineIntentHandler(AbstractRequestHandler):
             _append_history(s, "user", refined)
             _append_history(s, "assistant", ans)
             s["pending_prompt"] = None
+
+            # 会話履歴をS3に保存
+            save_history_to_s3(handler_input)
+
             return (handler_input.response_builder
                     .speak(to_safe_ssml(ans))
                     .ask(to_safe_ssml(GENERIC_REPROMPT))
@@ -272,6 +290,10 @@ class ContinuationIntentHandler(AbstractRequestHandler):
             _append_history(s, "user", pending if pending else "続けて")
             _append_history(s, "assistant", ans)
             s["pending_prompt"] = None
+
+            # 会話履歴をS3に保存
+            save_history_to_s3(handler_input)
+
             return (handler_input.response_builder
                     .speak(to_safe_ssml(ans))
                     .ask(to_safe_ssml(GENERIC_REPROMPT))
@@ -479,6 +501,10 @@ class SessionEndedRequestHandler(AbstractRequestHandler):
         return is_request_type("SessionEndedRequest")(handler_input)
     def handle(self, handler_input) -> Response:
         LOGGER.info(">>> SessionEndedRequest")
+
+        # セッション終了時に会話履歴を保存（3回以上のやり取りがある場合）
+        save_history_to_s3(handler_input)
+
         return handler_input.response_builder.response
 
 class AnyRequestTypeHandler(AbstractRequestHandler):

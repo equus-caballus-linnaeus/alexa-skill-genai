@@ -99,3 +99,113 @@ def load_last_notion_results(handler_input) -> List[Dict[str, str]]:
         return []
     except Exception:
         return []
+
+# ==== 会話履歴の永続化（3回以上のやり取りをS3に保存） ====
+_CONVERSATION_DIR = f"{S3_PREFIX}/pico_conversations"
+_CONVERSATION_RETENTION_DAYS = 14  # 2週間
+
+def _conversation_key(handler_input) -> str:
+    """ユーザー別の会話履歴キー"""
+    uid = handler_input.request_envelope.context.system.user.user_id or "anon"
+    return f"{_CONVERSATION_DIR}/{uid}.json"
+
+def save_conversation_history(handler_input, history: List[Dict[str, Any]]) -> None:
+    """
+    会話履歴をS3に保存（3回以上のやり取りがある場合のみ）
+
+    Args:
+        handler_input: Alexaハンドラー入力
+        history: 会話履歴 [{"role": "user"|"assistant", "text": "...", "ts": timestamp}, ...]
+    """
+    # 3回以上のやり取り（6メッセージ以上）がある場合のみ保存
+    if len(history) < 6:
+        return
+
+    key = _conversation_key(handler_input)
+    ts = int(time.time())
+
+    # タイムスタンプを追加（既にあるものは保持）
+    stamped_history = []
+    for item in history:
+        if "ts" not in item:
+            item["ts"] = ts
+        stamped_history.append(item)
+
+    data = {
+        "history": stamped_history,
+        "last_updated": ts,
+        "version": "1.0"
+    }
+
+    try:
+        s3.put_object(
+            Bucket=S3_BUCKET, Key=key,
+            Body=json.dumps(data, ensure_ascii=False).encode("utf-8"),
+            ContentType="application/json; charset=utf-8"
+        )
+    except Exception as e:
+        # エラーログを出すが、スキル全体は止めない
+        import logging
+        logging.getLogger(__name__).error(f"Failed to save conversation history: {e}")
+
+def load_conversation_history(handler_input) -> List[Dict[str, Any]]:
+    """
+    S3から会話履歴をロード（2週間以内のもののみ）
+
+    Returns:
+        会話履歴のリスト。見つからない場合は空リスト。
+    """
+    key = _conversation_key(handler_input)
+    try:
+        obj = s3.get_object(Bucket=S3_BUCKET, Key=key)
+        data = json.loads(obj["Body"].read().decode("utf-8"))
+
+        last_updated = data.get("last_updated", 0)
+        current_ts = int(time.time())
+        retention_seconds = _CONVERSATION_RETENTION_DAYS * 24 * 3600
+
+        # 2週間以上古い場合は削除して空を返す
+        if current_ts - last_updated > retention_seconds:
+            try:
+                s3.delete_object(Bucket=S3_BUCKET, Key=key)
+            except Exception:
+                pass
+            return []
+
+        # 履歴を返す
+        history = data.get("history", [])
+        return history if isinstance(history, list) else []
+
+    except s3.exceptions.NoSuchKey:
+        return []
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Failed to load conversation history: {e}")
+        return []
+
+def cleanup_old_conversations(handler_input, days: int = 14) -> None:
+    """
+    指定日数より古い会話履歴を削除
+
+    Args:
+        handler_input: Alexaハンドラー入力
+        days: 保持日数（デフォルト14日）
+    """
+    key = _conversation_key(handler_input)
+    try:
+        obj = s3.get_object(Bucket=S3_BUCKET, Key=key)
+        data = json.loads(obj["Body"].read().decode("utf-8"))
+
+        last_updated = data.get("last_updated", 0)
+        current_ts = int(time.time())
+        retention_seconds = days * 24 * 3600
+
+        if current_ts - last_updated > retention_seconds:
+            s3.delete_object(Bucket=S3_BUCKET, Key=key)
+            import logging
+            logging.getLogger(__name__).info(f"Deleted old conversation history (age: {(current_ts - last_updated) / 86400:.1f} days)")
+    except s3.exceptions.NoSuchKey:
+        pass  # 既に存在しない
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Failed to cleanup old conversations: {e}")

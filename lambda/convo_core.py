@@ -70,11 +70,42 @@ def _get_session(handler_input) -> Dict[str, Any]:
 
 def _append_history(session: Dict[str, Any], role: str, text: str) -> None:
     hist = session.get("history", [])
-    hist.append({"role": role, "text": (text or "").strip()})
+    hist.append({"role": role, "text": (text or "").strip(), "ts": int(time.time())})
     trimmed = [t for t in hist if t.get("role") in ("user", "assistant")]
     if len(trimmed) > MAX_HISTORY_TURNS * 2:
         trimmed = trimmed[-MAX_HISTORY_TURNS * 2:]
     session["history"] = trimmed
+
+def load_history_from_s3(handler_input) -> None:
+    """
+    S3から会話履歴をロードしてセッションに復元
+    セッション開始時（LaunchRequest）に呼び出す
+    """
+    from rag_store_s3 import load_conversation_history
+    session = _get_session(handler_input)
+
+    # 既にセッション内に履歴がある場合はスキップ
+    if session.get("history"):
+        return
+
+    # S3から履歴をロード
+    loaded_history = load_conversation_history(handler_input)
+    if loaded_history:
+        session["history"] = loaded_history
+        LOGGER.info(f"Loaded {len(loaded_history)} messages from S3")
+
+def save_history_to_s3(handler_input) -> None:
+    """
+    会話履歴をS3に保存
+    3回以上のやり取りがある場合のみ保存
+    """
+    from rag_store_s3 import save_conversation_history
+    session = _get_session(handler_input)
+    history = session.get("history", [])
+
+    if len(history) >= 6:  # 3往復以上
+        save_conversation_history(handler_input, history)
+        LOGGER.info(f"Saved {len(history)} messages to S3")
 
 def _last_user_utterance(session: Dict[str, Any]) -> str:
     for t in reversed(session.get("history", [])):
